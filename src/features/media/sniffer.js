@@ -110,17 +110,23 @@ export function collectMedia(doc) {
   const urls = [];
   const elMeta = new Map(); // 元素直出的 URL 带时长/分辨率，列表展开时展示
   if (doc && typeof doc.querySelectorAll === 'function') {
+    let domIdx = 0;
     doc.querySelectorAll('video, audio').forEach((el) => {
+      const idx = domIdx++;
+      try { if (el.dataset) el.dataset.nexoraMediaIdx = String(idx); } catch { /* ignore */ }
       // <source> 先扫：preload="none" 的 video 还没有 currentSrc，主地址
       // 为空时以前直接 return，子标签里的真实地址就漏了。
       el.querySelectorAll('source').forEach((s) => { if (s.src) urls.push(s.src); });
       const u = el.currentSrc || el.src;
       if (!u) return;
       urls.push(u);
-      const meta = {};
+      const meta = { domId: idx };
       if (Number.isFinite(el.duration) && el.duration > 0) meta.duration = el.duration;
       if (el.videoWidth > 0 && el.videoHeight > 0) { meta.vw = el.videoWidth; meta.vh = el.videoHeight; }
-      if (Object.keys(meta).length) elMeta.set(u, meta);
+      if (el.poster) meta.poster = el.poster;
+      const label = (el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title'))) || '';
+      if (label.trim()) meta.title = label.trim().slice(0, 60);
+      elMeta.set(u, meta);
     });
   }
   const hinted = [];

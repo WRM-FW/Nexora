@@ -9,107 +9,140 @@
 <body>
   <div class="frame">
     <header class="brand">
-      <span class="logo" aria-hidden="true"><i class="y"></i><i></i><i></i><i class="y"></i><b></b></span>
+      <img class="logo" src="../../assets/icons/icon128.png" alt="Nexora">
       <span class="brand-name">Nexora</span>
-      <span class="pill pill-accent" id="run-state">运行中</span>
+      <span class="pill off" id="run-state">待命</span>
       <button class="pill pill-btn" id="open-options" type="button">设置</button>
     </header>
 
-    <section class="hero">
-      <div class="hero-num" id="media-count">0</div>
-      <div class="hero-text">
-        <div class="hero-title">当前页找到的媒体资源</div>
-        <div class="hero-sub" id="hero-sub">本站隐藏规则 0 条</div>
-      </div>
-    </section>
+    <!-- 区块 1：网页翻译（操作 + 折叠设置同区闭环） -->
+    <section class="card sec-card" id="panel-page">
+      <button class="btn btn-primary btn-block" data-action="translate" type="button">
+        <span class="btn-main-txt">翻译此页</span>
+        <span class="btn-kbd">快捷键 Alt+T</span>
+      </button>
 
-    <section id="panel-page">
-      <div class="card">
-        <button class="btn btn-primary btn-block" data-action="translate" type="button">翻译此页</button>
-        <button class="btn btn-block" data-action="pick-hide" type="button">点选隐藏元素</button>
-        <p class="hint">「翻译此页」只翻这一次打开的页面。想让本站每次打开都自动翻，去下面开「本站始终翻译」。翻译会把本页正文发给所选引擎。</p>
-      </div>
+      <details class="fold" id="fold-translate">
+        <summary class="fold-head">
+          <span class="fold-title">翻译设置</span>
+          <span class="fold-meta">
+            <span class="fold-badge" id="tr-summary">免费引擎 · 简体中文</span>
+            <span class="fold-arrow" aria-hidden="true">▾</span>
+          </span>
+        </summary>
+        <div class="fold-body" id="panel-translate">
+          <div class="row">
+            <div><div class="row-title">本站始终翻译</div><div class="row-sub">每次打开本站自动翻译</div></div>
+            <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="site-toggle-2"><span class="tgl"></span></label>
+          </div>
+          <div class="row">
+            <div><div class="row-title">本站不翻译</div><div class="row-sub">加入名单后手动与自动均不翻</div></div>
+            <button class="mini" id="btn-skip-site" type="button">加入名单</button>
+          </div>
+          <div class="row">
+            <div><div class="row-title">翻译引擎</div><div class="row-sub">免费（Google/微软）或自配 AI</div></div>
+            <div class="seg" id="seg-engine">
+              <button type="button" data-v="google">免费引擎</button>
+              <button type="button" data-v="ai">AI 服务</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><div class="row-title">目标语言</div><div class="row-sub">译文语言</div></div>
+            <select class="input tr-select" id="sel-target">
+              <option value="zh-CN">简体中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><div class="row-title" id="dir-to-label">外文 → 目标语言</div><div class="row-sub">外文翻成目标语言</div></div>
+            <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="dir-to"><span class="tgl"></span></label>
+          </div>
+          <div class="row">
+            <div><div class="row-title" id="dir-from-label">目标语言 → 英文</div><div class="row-sub">目标语言翻成英文</div></div>
+            <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="dir-from"><span class="tgl"></span></label>
+          </div>
+          <div class="row">
+            <div><div class="row-title">中文简繁</div><div class="row-sub">本地转换，不调接口</div></div>
+            <div class="seg" id="seg-script">
+              <button type="button" data-v="off">关</button>
+              <button type="button" data-v="simp">简体</button>
+              <button type="button" data-v="trad">繁体</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><div class="row-title">屏蔽脏话谩骂</div><div class="row-sub">仅 AI 引擎生效<span id="blocked-note"></span></div></div>
+            <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="chk-block"><span class="tgl"></span></label>
+          </div>
+          <div class="row">
+            <div><div class="row-title">回复语言</div><div class="row-sub">右键翻译输入框目标语言</div></div>
+            <div class="seg" id="seg-reply">
+              <button type="button" data-v="follow">跟随</button>
+              <button type="button" data-v="en">英文</button>
+              <button type="button" data-v="target">目标</button>
+            </div>
+          </div>
 
-    </section>
-
-    <section id="panel-media">
-      <div class="card">
-        <div class="card-head">
-          <h2>媒体资源</h2>
-          <button class="mini" id="open-media" type="button">打开媒体页</button>
-        </div>
-        <p class="hint">当前页捕捉到的视频 / 音频 / 流媒体在独立页里看：筛选、预览、批量下载、HLS 合并、视频控制都在那边，不挤面板。</p>
-      </div>
-    </section>
-
-    <section id="panel-translate">
-      <div class="card">
-        <div class="row">
-          <div><div class="row-title">本站始终翻译</div><div class="row-sub">开启后每次打开本站都自动翻译；不开则默认不翻，点「翻译此页」或按 Alt+T 才翻</div></div>
-          <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="site-toggle-2"><span class="tgl"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-title">本站不翻译</div><div class="row-sub">加进名单的站，手动和自动都不翻</div></div>
-          <button class="mini" id="btn-skip-site" type="button">加入名单</button>
-        </div>
-        <div class="row">
-          <div><div class="row-title">翻译引擎</div><div class="row-sub">免费引擎不用配（Google/微软双通道自动切换）；AI 用你配的服务</div></div>
-          <div class="seg" id="seg-engine">
-            <button type="button" data-v="google">免费引擎</button>
-            <button type="button" data-v="ai">AI 服务</button>
+          <div class="sub-card">
+            <div class="card-head">
+              <h2>AI 服务（按顺序顶替）</h2>
+              <button class="mini" id="btn-manage-providers" type="button">管理</button>
+            </div>
+            <div id="provider-list"></div>
           </div>
         </div>
-        <div class="row">
-          <div><div class="row-title" id="dir-to-label">外文 → 目标语言</div><div class="row-sub">外文内容翻成目标语言</div></div>
-          <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="dir-to"><span class="tgl"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-title" id="dir-from-label">目标语言 → 英文</div><div class="row-sub">已是目标语言的内容翻成英文（或反之）</div></div>
-          <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="dir-from"><span class="tgl"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-title">目标语言</div><div class="row-sub">译文的目标语言</div></div>
-          <select class="input tr-select" id="sel-target">
-            <option value="zh-CN">简体中文</option>
-            <option value="en">English</option>
-            <option value="ja">日本語</option>
-            <option value="ko">한국어</option>
-          </select>
-        </div>
-        <div class="row">
-          <div><div class="row-title">中文简繁</div><div class="row-sub">译文是中文时本地转换，不花接口钱</div></div>
-          <div class="seg" id="seg-script">
-            <button type="button" data-v="off">关</button>
-            <button type="button" data-v="simp">简体</button>
-            <button type="button" data-v="trad">繁体</button>
-          </div>
-        </div>
-        <div class="row">
-          <div><div class="row-title">屏蔽脏话谩骂</div><div class="row-sub">人身攻击类内容直接隐藏（仅 AI 引擎）<span id="blocked-note"></span></div></div>
-          <label class="tgl-wrap"><input class="tgl-input" type="checkbox" id="chk-block"><span class="tgl"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-title">回复语言</div><div class="row-sub">右键菜单「翻译这个输入框」翻成什么语言</div></div>
-          <div class="seg" id="seg-reply">
-            <button type="button" data-v="follow">跟随对方</button>
-            <button type="button" data-v="en">总是英文</button>
-            <button type="button" data-v="target">总是目标语言</button>
-          </div>
-        </div>
-      </div>
+      </details>
+    </section>
 
-      <div class="card">
-        <div class="card-head">
-          <h2>AI 服务（按顺序顶替）</h2>
-          <button class="mini" id="btn-manage-providers" type="button">管理</button>
+    <!-- 区块 2：视频嗅探（原独立媒体页能力搬入弹窗折叠栏，含内嵌播放器预览） -->
+    <section class="card sec-card" id="panel-media">
+      <details class="fold media-fold" id="fold-media">
+        <summary class="fold-head media-head">
+          <div class="compact-info">
+            <div class="sec-title">视频嗅探</div>
+            <div class="sec-sub">当前页已捕捉 <strong id="media-count">0</strong> 个媒体</div>
+          </div>
+          <div class="fold-meta">
+            <span class="fold-badge" id="media-fold-tip">展开查看</span>
+            <span class="fold-arrow" aria-hidden="true">▾</span>
+          </div>
+        </summary>
+        <div class="fold-body media-body">
+          <div class="media-bar">
+            <div class="seg seg-sm" id="media-filter">
+              <button type="button" data-v="all" class="active">全部</button>
+              <button type="button" data-v="video">视频</button>
+              <button type="button" data-v="audio">音频</button>
+              <button type="button" data-v="stream">列表</button>
+              <button type="button" data-v="segment">分段</button>
+            </div>
+          </div>
+          <div class="media-ops">
+            <button class="mini" id="btn-open-media-page" type="button">媒体页</button>
+            <button class="mini" id="btn-media-refresh" type="button">刷新</button>
+            <button class="mini" id="media-pause" type="button">暂停</button>
+            <button class="mini" id="media-clear" type="button">清空</button>
+            <label class="pm-check-all"><input type="checkbox" id="media-check-all"> 全选</label>
+            <button class="mini pm-dl-sel" id="media-download-sel" type="button">下载所选</button>
+          </div>
+          <div id="popup-media-list" class="pm-list"></div>
         </div>
-        <div id="provider-list"></div>
-        <p class="hint">第一个是首选，挂了自动用下一个。</p>
+      </details>
+    </section>
+
+    <!-- 区块 3：页面元素隐藏 -->
+    <section class="card compact-card" id="panel-hider">
+      <div class="compact-info">
+        <div class="sec-title">页面净化</div>
+        <div class="sec-sub" id="hero-sub">本站隐藏规则 0 条</div>
       </div>
+      <button class="btn" data-action="pick-hide" type="button">点选隐藏元素</button>
     </section>
 
     <p class="status" id="status" role="status"></p>
   </div>
+  <script src="../vendor/mux.min.js"></script>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

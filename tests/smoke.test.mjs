@@ -156,14 +156,14 @@ test('translate: dropped final punctuation is restored (user-reported)', () => {
 });
 
 
-test('manifest: floating window with Alt+N toggle, no side panel, version 0.1.25', async () => {
+test('manifest: toolbar popup with Alt+N (_execute_action), no side panel, version 0.1.45', async () => {
   const { readFile } = await import('node:fs/promises');
   const m = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
   assert.equal(m.version, '0.1.45');
   assert.equal(m.side_panel, undefined);
   assert.ok(!m.permissions.includes('sidePanel'));
-  assert.equal(m.action.default_popup, undefined);
-  assert.equal(m.commands['toggle-window'].suggested_key.default, 'Alt+N');
+  assert.equal(m.action.default_popup, 'src/ui/popup.html');
+  assert.equal(m.commands._execute_action.suggested_key.default, 'Alt+N');
   // v0.1.32：翻译快捷键默认 Alt+T；子框架媒体观察脚本注册（all_frames）。
   assert.equal(m.commands['toggle-translate'].suggested_key.default, 'Alt+T');
   const frameScript = m.content_scripts.find((cs) => cs.all_frames);
@@ -331,6 +331,13 @@ test('snapshot button embeds into xgplayer control bar (v0.1.41)', async () => {
   assert.ok(snap.includes("closest('.xgplayer, [class*=\"xgplayer\"]')"), 'xgplayer root branch present');
   assert.ok(snap.includes("querySelector('.xgplayer-controls, .xgplayer-control-bar')"), 'embeds into the control bar');
   assert.ok(snap.includes('[class*=\"bpx-player\"], .xgplayer'), 'xgplayer counts as a known player for the button gate');
+});
+
+test('settings: ui floating button defaults', async () => {
+  const { loadSettings } = await import('../src/core/settings.js');
+  const s = await loadSettings();
+  assert.equal(s.ui.floatingButton, false);
+  assert.equal(s.ui.floatingSide, 'right');
 });
 
 test('glossary: GitHub UI labels translate accurately without touching prose or other sites', async () => {

@@ -226,3 +226,23 @@ test('hls: standard AES-128 segments are decrypted and merged (v0.1.37)', async 
   const out = await H.mergeHlsToMp4('https://e.x.com/list.m3u8', { fetchImpl: ff, muxjs: muxFake() });
   assert.deepEqual([...new Uint8Array(await out.blob.arrayBuffer())], [...plain], 'decrypted back to the original TS bytes');
 });
+
+test('media picker: collectMedia attaches poster/domId and findVideoElement locates matching video', async () => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM(`<!doctype html><html><body>
+    <video id="v1" src="https://v.x.com/a.mp4" poster="https://v.x.com/a.jpg" title="Sample Clip"></video>
+    <video id="v2" src="https://v.x.com/b.mp4"></video>
+  </body></html>`);
+  const list = S.collectMedia(dom.window.document);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].poster, 'https://v.x.com/a.jpg');
+  assert.equal(list[0].title, 'Sample Clip');
+  assert.equal(list[0].domId, 0);
+
+  const { findVideoElement, highlightMediaOnPage } = await import('../src/features/media/picker.js');
+  assert.equal(findVideoElement(dom.window.document, { url: 'https://v.x.com/b.mp4' }).id, 'v2');
+  assert.equal(findVideoElement(dom.window.document, { domId: 0 }).id, 'v1');
+  const hl = highlightMediaOnPage(dom.window.document, { url: 'https://v.x.com/a.mp4', label: '测试定位' });
+  assert.equal(hl.found, true);
+  assert.ok(dom.window.document.getElementById('nexora-media-highlight'));
+});

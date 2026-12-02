@@ -163,6 +163,7 @@ async function init() {
     providersState = (s.translate.providers || []).map((x) => ({ ...x }));
     renderProviders(null);
     $('target-lang').value = s.translate.targetLang || 'zh-CN';
+    $('floating-btn').checked = Boolean(s.ui && s.ui.floatingButton);
     $('toggle-mod').value = String(s.translate.toggleModifier || 'alt').toLowerCase();
     $('toggle-key').value = String(s.translate.toggleKey || 't').toUpperCase();
     $('key-dec').value = String(s.videoSpeed.keys.decrease || '').toUpperCase();
@@ -204,6 +205,12 @@ $('toggle-mod').addEventListener('change', async (e) => {
   }
   try { await setSettings({ translate: { toggleModifier: e.target.value } }); setStatus('快捷键存好了，刷新网页后生效'); }
   catch (err) { setStatus(String(err.message || err), true); }
+});
+$('floating-btn').addEventListener('change', async (e) => {
+  try {
+    await setSettings({ ui: { floatingButton: e.target.checked } });
+    setStatus(e.target.checked ? '页面悬浮按钮已开启，打开的网页右侧会显示按钮' : '页面悬浮按钮已关闭，仅在右上角插件栏使用');
+  } catch (err) { setStatus(String(err.message || err), true); }
 });
 $('target-lang').addEventListener('change', async (e) => {
   try { await setSettings({ translate: { targetLang: e.target.value } }); setStatus('存好了'); }

@@ -21,7 +21,7 @@
     return res && res.ok ? res.data : null;
   };
 
-  var state = { hider: null, media: null, lastEditable: null };
+  var state = { hider: null, media: null, lastEditable: null, floating: null };
 
   // 翻译开关机制（v0.1.32 起）：
   // - 手动翻译（面板「翻译此页」、快捷键、右键菜单）：只管当前这次打开
@@ -46,12 +46,14 @@
     sessionOn = wantOn;
     if (!wantOn) {
       var offRes = tt.stopAutoTranslate();
+      if (state.floating) state.floating.syncState();
       return { toggled: 'off', site: location.hostname, restored: offRes.restored };
     }
     try {
       var onRes = await tt.startAutoTranslate(settings);
+      if (state.floating) state.floating.syncState();
       return { toggled: 'on', site: location.hostname, translated: onRes.translated, total: onRes.total, capped: onRes.capped };
-    } catch (e) { sessionOn = false; throw e; }
+    } catch (e) { sessionOn = false; if (state.floating) state.floating.syncState(); throw e; }
   }
 
   async function setAlwaysTranslate(on) {
@@ -171,6 +173,41 @@
       });
     } catch (e) { console.warn('[Nexora] mediaSniffer init failed', e); }
 
+    async function syncFloatingButton(curSettings) {
+      try {
+        var enabled = Boolean(curSettings && curSettings.ui && curSettings.ui.floatingButton);
+        if (!enabled) {
+          if (state.floating) { state.floating.destroy(); state.floating = null; }
+          return;
+        }
+        if (state.floating) { state.floating.syncState(); return; }
+        var fb = await load('src/features/ui/floating-button.js');
+        var ttRef = await load('src/features/translate/translate.js').catch(function () { return null; });
+        state.floating = fb.initFloatingButton({
+          initialSide: curSettings.ui && curSettings.ui.floatingSide,
+          initialTop: curSettings.ui && curSettings.ui.floatingTop,
+          isTranslated: function () { return Boolean(ttRef && ttRef.isAutoActive()); },
+          onTranslate: function () { return toggleManualTranslate(); },
+          onPickHide: async function () {
+            var hd = await load('src/features/hider/hider.js');
+            hd.startPickMode(function (selector) {
+              var byDomain = Object.assign({}, (settings.hider || {}).rulesByDomain || {});
+              var rules = (byDomain[location.hostname] || []).concat([selector]);
+              byDomain[location.hostname] = Array.from(new Set(rules));
+              send('nexora/settings/set', { hider: { rulesByDomain: byDomain } }).catch(function () {});
+            });
+          },
+          onSavePosition: function (side, topPct) {
+            send('nexora/settings/set', { ui: { floatingSide: side, floatingTop: topPct } }).catch(function () {});
+          },
+          onDisable: function () {
+            send('nexora/settings/set', { ui: { floatingButton: false } }).catch(function () {});
+          },
+        });
+      } catch (e) { console.warn('[Nexora] floatingButton init failed', e); }
+    }
+    await syncFloatingButton(settings);
+
     // 页面变化时重应用隐藏规则（SPA 换页、懒加载）。
     try {
       var pending = false;
@@ -194,7 +231,10 @@
         getSettings().then(function (fresh) {
           if (!fresh) return;
           const prevHider = JSON.stringify((settings && settings.hider) || null);
+          const prevUi = Boolean(settings && settings.ui && settings.ui.floatingButton);
           settings = fresh;
+          const nextUi = Boolean(fresh.ui && fresh.ui.floatingButton);
+          if (prevUi !== nextUi) syncFloatingButton(fresh);
           // 只有隐藏设置真的变了才重做（倍速键每次按键都写存储，不筛会让
           // 全站被藏元素反复还原→重藏、闪烁且空耗）。
           if (JSON.stringify((settings && settings.hider) || null) === prevHider) return;
@@ -297,6 +337,31 @@
             var snf = await load('src/features/media/sniffer.js');
             var acc = state.media && state.media.list ? state.media.list() : [];
             return { ok: true, data: { resources: snf.dedupeResources([].concat(acc, snf.collectMedia(document))) } };
+          }
+          case 'media-highlight': {
+            var pk = await load('src/features/media/picker.js');
+            return { ok: true, data: pk.highlightMediaOnPage(document, message.payload || {}) };
+          }
+          case 'pick-video': {
+            var pk2 = await load('src/features/media/picker.js');
+            pk2.startVideoPickMode({
+              getCaptured: async function () {
+                var snf2 = await load('src/features/media/sniffer.js');
+                var local = snf2.dedupeResources([].concat(state.media && state.media.list ? state.media.list() : [], snf2.collectMedia(document)));
+                try {
+                  var res = await send('nexora/media/list');
+                  var bg = (res && res.ok && res.data && res.data.resources) || [];
+                  return snf2.dedupeResources([].concat(local, bg));
+                } catch (e) { return local; }
+              },
+              onDownload: function (url, name) {
+                return send('nexora/media/download', { url: url, filename: name });
+              },
+              onOpenMediaPage: function () {
+                send('nexora/media/open-page').catch(function () {});
+              },
+            });
+            return { ok: true, data: { picking: true } };
           }
           case 'media-clear': {
             // 清空捕捉：停掉观察器再重建（当页仍在的媒体会被重新扫到，

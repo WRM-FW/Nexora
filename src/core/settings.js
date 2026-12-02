@@ -25,6 +25,11 @@ export const DEFAULT_SETTINGS = {
     rulesByDomain: {}, // { [hostname]: string[] CSS selectors }
     presetRulesEnabled: false,
   },
+  ui: {
+    floatingButton: false, // 页面右侧悬浮按钮（类似沉浸式翻译），默认关闭仅用工具栏弹窗
+    floatingSide: 'right', // 停靠侧：'left' | 'right'
+    floatingTop: null, // 悬浮按钮垂直百分比位置（8~88）
+  },
 };
 
 export function mergeSettings(base, patch) {

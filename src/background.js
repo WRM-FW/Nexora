@@ -1,4 +1,4 @@
-// Background service worker（MV3, type: module）：消息路由 + 悬浮窗 +
+// Background service worker（MV3, type: module）：消息路由 +
 // 右键菜单 + 快捷键 + webRequest 媒体捕获。每个 handler 独立 try/catch，
 // 一个功能失败不拖累其他功能。
 
@@ -56,7 +56,7 @@ function addMedia(tabId, resources) {
     const old = seen.get(r.url);
     if (!old) { seen.set(r.url, r); continue; }
     // 同一 URL 后到的记录补齐先前缺的字段（大小/MIME/时长来自不同通道）。
-    for (const k of ['size', 'mime', 'duration', 'vw', 'vh', 'name']) {
+    for (const k of ['size', 'mime', 'duration', 'vw', 'vh', 'name', 'poster', 'title', 'domId']) {
       if ((old[k] === undefined || old[k] === '') && r[k] !== undefined && r[k] !== '') old[k] = r[k];
     }
   }
@@ -73,33 +73,6 @@ function addMedia(tabId, resources) {
   mediaByTab.set(tabId, kept);
   persistMedia(tabId);
   return seen.size;
-}
-
-// ---------- 悬浮窗 ----------
-// 用真实窗口（不用 action popup）：开关确定、尺寸固定。窗口 id 存
-// storage.session，关窗时自动清。
-const FLOAT_WIN_KEY = 'nexoraFloatWinId';
-const FLOAT_BOUNDS_KEY = 'nexoraFloatBounds';
-
-async function toggleFloatWindow() {
-  try {
-    const data = await chrome.storage.session.get(FLOAT_WIN_KEY);
-    const wid = data[FLOAT_WIN_KEY];
-    if (wid) {
-      await chrome.storage.session.remove(FLOAT_WIN_KEY);
-      try { await chrome.windows.remove(wid); return; } catch { /* 已不在：往下重新打开 */ }
-    }
-    // 位置记忆：按上次关闭时的位置和大小重开（bounds 在窗口移动/缩放时
-    // 由 onBoundsChanged 持续保存）。
-    const saved = await chrome.storage.local.get(FLOAT_BOUNDS_KEY);
-    const b = saved[FLOAT_BOUNDS_KEY];
-    const opts = { url: chrome.runtime.getURL('src/ui/popup.html'), type: 'popup', width: 400, height: 660, focused: true };
-    if (b && [b.left, b.top, b.width, b.height].every((n) => Number.isFinite(n))) {
-      Object.assign(opts, { left: b.left, top: b.top, width: b.width, height: b.height });
-    }
-    const win = await chrome.windows.create(opts);
-    if (win && win.id) await chrome.storage.session.set({ [FLOAT_WIN_KEY]: win.id });
-  } catch (err) { console.warn('[Nexora] float window toggle failed', err); }
 }
 
 // ---------- 消息路由 ----------
@@ -163,6 +136,20 @@ const handlers = {
     try { await chrome.storage.local.set({ nexoraMediaPaused: capturePaused }); } catch { /* ignore */ }
     return { paused: capturePaused };
   },
+  'nexora/media/download': async (payload) => {
+    const url = payload && payload.url;
+    if (!url) throw new Error('缺少下载地址');
+    const opts = { url };
+    if (payload.filename) opts.filename = String(payload.filename).replace(/[\\/:*?"<>|]/g, '_');
+    const id = await chrome.downloads.download(opts);
+    return { downloadId: id };
+  },
+  'nexora/media/open-page': async (_payload, sender) => {
+    const tabId = sender && sender.tab ? sender.tab.id : null;
+    const url = chrome.runtime.getURL('src/ui/media.html') + (tabId ? `?tab=${tabId}` : '');
+    await chrome.tabs.create({ url });
+    return { opened: true };
+  },
 };
 
 export async function routeMessage(message, sender) {
@@ -183,21 +170,6 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
   });
 
   try {
-    chrome.action.onClicked.addListener(() => { toggleFloatWindow(); });
-    chrome.windows.onBoundsChanged.addListener(async (win) => {
-      try {
-        const data = await chrome.storage.session.get(FLOAT_WIN_KEY);
-        if (data[FLOAT_WIN_KEY] === win.id) {
-          await chrome.storage.local.set({ [FLOAT_BOUNDS_KEY]: { left: win.left, top: win.top, width: win.width, height: win.height } });
-        }
-      } catch { /* ignore */ }
-    });
-    chrome.windows.onRemoved.addListener(async (wid) => {
-      try {
-        const data = await chrome.storage.session.get(FLOAT_WIN_KEY);
-        if (data[FLOAT_WIN_KEY] === wid) await chrome.storage.session.remove(FLOAT_WIN_KEY);
-      } catch { /* ignore */ }
-    });
     chrome.runtime.onInstalled.addListener(() => {
       // onInstalled 在扩展更新时也触发，先清再建，避免同 ID 重复创建报错。
       try {
@@ -246,10 +218,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
     }, { urls: ['http://*/*', 'https://*/*'] }, ['responseHeaders']);
     chrome.commands.onCommand.addListener(async (command) => {
       try {
-        if (command === 'toggle-window') { await toggleFloatWindow(); return; }
         if (command !== 'toggle-translate') return;
-        // 取「最近聚焦的普通窗口」的活动标签：悬浮窗（type popup）聚焦时
-        // currentWindow 就是它自己，消息会发给 popup 页、静默失败。
         const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
         const [tab] = await chrome.tabs.query({ active: true, windowId: win ? win.id : chrome.windows.WINDOW_ID_CURRENT });
         if (tab && tab.id) await sendToTab(tab.id, 'translate-hotkey');

@@ -159,7 +159,7 @@ test('translate: dropped final punctuation is restored (user-reported)', () => {
 test('manifest: floating window with Alt+N toggle, no side panel, version 0.1.25', async () => {
   const { readFile } = await import('node:fs/promises');
   const m = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.1.44');
+  assert.equal(m.version, '0.1.45');
   assert.equal(m.side_panel, undefined);
   assert.ok(!m.permissions.includes('sidePanel'));
   assert.equal(m.action.default_popup, undefined);
@@ -332,3 +332,34 @@ test('snapshot button embeds into xgplayer control bar (v0.1.41)', async () => {
   assert.ok(snap.includes("querySelector('.xgplayer-controls, .xgplayer-control-bar')"), 'embeds into the control bar');
   assert.ok(snap.includes('[class*=\"bpx-player\"], .xgplayer'), 'xgplayer counts as a known player for the button gate');
 });
+
+test('glossary: GitHub UI labels translate accurately without touching prose or other sites', async () => {
+  const { lookupSiteGlossary } = await import('../src/features/translate/glossary.js');
+  const { isNonLinguistic } = await import('../src/features/translate/translate.js');
+  assert.equal(lookupSiteGlossary('Issues', 'zh-CN', 'github.com'), '议题 (Issues)');
+  assert.equal(lookupSiteGlossary('Pull requests', 'zh-CN', 'github.com'), '拉取请求 (PR)');
+  assert.equal(lookupSiteGlossary('Actions', 'zh-CN', 'github.com'), '自动化 (Actions)');
+  assert.equal(lookupSiteGlossary('Fork', 'zh-CN', 'github.com'), '派生 (Fork)');
+  assert.equal(lookupSiteGlossary('Packages', 'zh-CN', 'github.com'), '软件包');
+  assert.equal(lookupSiteGlossary('Repositories 10', 'zh-CN', 'github.com'), '仓库 10');
+  assert.equal(lookupSiteGlossary('Stars 30', 'zh-CN', 'github.com'), '标星 30');
+  assert.equal(lookupSiteGlossary('5 followers', 'zh-CN', 'github.com'), '5 粉丝');
+  assert.equal(lookupSiteGlossary('134 contributions in the last year', 'zh-CN', 'github.com'), '过去一年共 134 次贡献');
+  assert.equal(lookupSiteGlossary('Customize your pins', 'zh-CN', 'github.com'), '自定义置顶项目');
+  assert.equal(lookupSiteGlossary('Mar', 'zh-CN', 'github.com'), '3月');
+  assert.equal(lookupSiteGlossary('May', 'zh-CN', 'github.com'), '5月');
+  assert.equal(lookupSiteGlossary('HTML', 'zh-CN', 'github.com'), 'HTML');
+  assert.equal(lookupSiteGlossary('TypeScript', 'zh-CN', 'github.com'), 'TypeScript');
+  assert.equal(lookupSiteGlossary('Blame', 'zh-CN', 'gist.github.com'), '逐行追溯');
+  assert.equal(lookupSiteGlossary('[[L0]] Raw', 'zh-CN', 'github.com'), '[[L0]] 源文件');
+  assert.equal(lookupSiteGlossary('Issues', 'en', 'github.com'), null);
+  assert.equal(lookupSiteGlossary('Issues', 'zh-CN', 'example.com'), null);
+  assert.equal(lookupSiteGlossary('Please open an issue for this bug.', 'zh-CN', 'github.com'), null);
+  assert.equal(isNonLinguistic('sd-net-studio'), true);
+  assert.equal(isNonLinguistic('readest/readest'), true);
+  const { detectUnitLang } = await import('../src/features/translate/translate.js');
+  assert.equal(detectUnitLang('用 Java 和 Python 开发', 'en'), 'zh');
+  assert.equal(lookupSiteGlossary('Java', 'zh-CN', 'github.com'), 'Java');
+  assert.equal(lookupSiteGlossary('Python', 'zh-CN', 'github.com'), 'Python');
+});
+

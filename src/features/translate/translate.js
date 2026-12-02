@@ -8,6 +8,7 @@
 
 import { usableProviders, translateBatchWithFailover, languageName } from './providers.js';
 import { convertScript } from './zhconvert.js';
+import { isGitHubHost, lookupSiteGlossary } from './glossary.js';
 import { googleTranslateUnit } from './google.js';
 
 /** 'google'（免费无 Key，默认）| 'ai'（用户配的供应商链）。 */
@@ -84,8 +85,9 @@ export function detectUnitLang(text, langAttr = '', opts = {}) {
   if (s.kana >= 2 && s.kana >= s.han * 0.15) return 'ja';
   if (s.hangul >= 2 && s.han < 2) return 'ko';
   const lang = String(langAttr || '').toLowerCase();
-  if (s.han >= 2 && s.han >= s.words) {
-    // 汉字主导：纯汉字串在中文与日文间无法靠字形区分，听 lang 属性的。
+  if (s.han >= 1 && s.han * 2 >= s.words) {
+    // 汉字主导（含「用 Java / Python」这类中文里夹少量英文专业词）：
+    // 纯汉字串在中文与日文间无法靠字形区分，听 lang 属性的。
     return lang.startsWith('ja') ? 'ja' : 'zh';
   }
   // 拉丁词主导且汉字不成规模：就是西文，属性无权翻案。
@@ -123,6 +125,8 @@ export function isNonLinguistic(text) {
   if (/^\d+\s*(days?|weeks?|months?|years?)\s+ago$/i.test(t)) return true;
   if (/^@[\p{L}\p{N}_.-]+$/u.test(t)) return true; // @句柄
   if (!/\s/.test(t) && /^[\p{L}\p{N}.-]*_[\p{L}\p{N}_.-]*$/u.test(t)) return true; // alice_dev 这类下划线标识
+  if (!/\s/.test(t) && /^[a-z0-9]+(-[a-z0-9]+)+$/i.test(t)) return true; // sd-net-studio 这类连字符仓库/标识名
+  if (!/\s/.test(t) && /^[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(t)) return true; // owner/repo 仓库路径
   return false;
 }
 
@@ -286,6 +290,13 @@ function isExcluded(el) {
   if (el.querySelector && el.querySelector('[data-nexora-repl], [data-nexora-tr]')) return true;
   // 无障碍专用子树镜像可见文本，翻译它们只会重复内容。
   if (el.closest('[aria-hidden="true"], [hidden]')) return true;
+  const host = (typeof location !== 'undefined' && location.hostname) || '';
+  if (isGitHubHost(host)) {
+    // GitHub 用户名、组织名、仓库名默认不翻译（如 JOSNIPER、Oneread、sd-net-studio）
+    if (el.closest('.vcard-names, .p-name, .p-nickname, [itemprop="name"], [itemprop="additionalName"], [data-hovercard-type="user"], [data-hovercard-type="organization"], [data-hovercard-type="repository"], .repo, .author, [data-testid="listitem-title-link"]')) {
+      return true;
+    }
+  }
   const cls = typeof el.className === 'string' ? el.className : '';
   return /\b(sr-only|visually-?hidden|a11y-hidden|screen-reader)\b/i.test(cls);
 }
@@ -745,6 +756,16 @@ async function translatePageInner(settings, doc = (typeof document !== 'undefine
 
   const rawUnits = collectUnits(doc);
   const work = [];
+  const readmeCache = new WeakMap();
+  const isChineseReadme = (el) => {
+    const box = el && el.closest ? el.closest('.markdown-body, article') : null;
+    if (!box) return false;
+    if (readmeCache.has(box)) return readmeCache.get(box);
+    const st = scriptStats(box.textContent || '');
+    const res = st.han >= 40 && st.han > st.words * 2;
+    readmeCache.set(box, res);
+    return res;
+  };
   const consider = (rawUnit, allowDecompose) => {
     if (work.length >= MAX_UNITS) return;
     // 列表项先拆：评论条/规则条这类 <li> 是「用户名＋正文＋元数据」的
@@ -780,6 +801,11 @@ async function translatePageInner(settings, doc = (typeof document !== 'undefine
       processedEls.delete(u.el);
     }
     if (!text || text.length < 2) return;
+    if (String((cfg && cfg.targetLang) || 'zh-CN').startsWith('zh') && isChineseReadme(u.el)) {
+      const st = scriptStats(text);
+      // 大片中文 README 里偶尔出现的纯英文短词（如 Java / Python / Spring Boot）直接跳过不翻
+      if (st.han === 0 && st.words <= 3) return;
+    }
     const langAttr = (u.el.getAttribute('lang') || (u.el.closest('[lang]') || {}).lang || '');
     // 拆解出来的叶子开短词宽松档（单个长拉丁词也判外文），整页路径不开；
     // 链接本体不开——用户名就是单个长拉丁词，会被误判成外文评论。
@@ -806,11 +832,19 @@ async function translatePageInner(settings, doc = (typeof document !== 'undefine
   let done = 0;
 
   const pending = [];
+  const host = (typeof location !== 'undefined' && location.hostname) || '';
   for (const u of work) {
-    const hit = cache.get(u.key);
+    const glossaryHit = lookupSiteGlossary(u.text, u.targetCode, host);
+    if (glossaryHit === u.text) {
+      // 技术专有名词（HTML/TypeScript 等）原样保留，不改 DOM 也不加「译」标识
+      done += 1;
+      continue;
+    }
+    const hit = glossaryHit || cache.get(u.key);
     if (hit) {
+      const rendered = String(u.targetCode).startsWith('zh') ? convertScript(hit, cfg.chineseScript || 'off') : hit;
       try {
-        if (u.tier === 'inline') renderInlineUnit(u, hit); else renderBlockUnit(u, hit);
+        if (u.tier === 'inline') renderInlineUnit(u, rendered); else renderBlockUnit(u, rendered);
         done += 1;
       } catch { /* element churn */ }
     } else pending.push(u);

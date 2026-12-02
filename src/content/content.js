@@ -181,7 +181,7 @@
           return;
         }
         if (state.floating) { state.floating.syncState(); return; }
-        var fb = await load('src/features/ui/floating-button.js');
+        var fb = await load('src/ui/floating-button.js');
         var ttRef = await load('src/features/translate/translate.js').catch(function () { return null; });
         state.floating = fb.initFloatingButton({
           initialSide: curSettings.ui && curSettings.ui.floatingSide,

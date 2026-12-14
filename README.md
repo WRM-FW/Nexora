@@ -1,5 +1,12 @@
 # Nexora
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Chromium-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chromium Manifest V3">
+  <img src="https://img.shields.io/badge/JavaScript-Native-F7DF1E?logo=javascript&logoColor=222" alt="JavaScript">
+  <img src="https://img.shields.io/badge/Media-HLS%20Support-0A7EA4" alt="HLS">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT">
+</p>
+
 Chromium Manifest V3 浏览器扩展：网页翻译、媒体嗅探下载、视频倍速与帧截图、网页元素隐藏。面向 Chrome / Edge，原生 JavaScript、无构建步骤，全部功能常开（没有功能开关）。
 
 ## 功能
